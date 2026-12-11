@@ -1,0 +1,15 @@
+{
+  "name": "Freecloud",
+  "short_name": "Freecloud",
+  "description": "SoundCloud player with offline downloads",
+  "lang": "ru",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f0f10",
+  "theme_color": "#0f0f10",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
