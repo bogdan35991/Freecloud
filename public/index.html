@@ -4,111 +4,167 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>SoundWave</title>
-<meta name="theme-color" content="#0f0f10">
+<meta name="theme-color" content="#0a0612">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SoundWave">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="/manifest.json">
-<link rel="icon" href="/icon.svg">
-<link rel="apple-touch-icon" href="/icon.svg">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/localforage/1.10.0/localforage.min.js"></script>
 <style>
-  :root{--accent:#ff5500;--bg:#0f0f10;--surf:#1b1b1d;--text:#f2f2f2;--muted:#9a9a9f;--line:#2a2a2d}
-  [data-theme=light]{--bg:#f5f5f7;--surf:#fff;--text:#111;--muted:#6b6b72;--line:#e2e2e6}
-  [data-theme=oled]{--bg:#000;--surf:#0a0a0a;--line:#1a1a1a}
-  html,body{height:100%}
-  body{background:var(--bg);color:var(--text);-webkit-tap-highlight-color:transparent;
-       padding-top:env(safe-area-inset-top);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-  .surf{background:var(--surf);border-top:1px solid var(--line)}
-  .muted{color:var(--muted)}
+  :root{--accent:#8b5cf6;--bg:#0a0612;--panel:#15101f;--surf:rgba(255,255,255,.055);--text:#f4f2fa;--muted:#a79fbd;--line:rgba(255,255,255,.09);--glow:26%}
+  [data-theme=light]{--bg:#f6f4fb;--panel:#fff;--surf:#fff;--text:#16121f;--muted:#6d6580;--line:#e4dff0;--glow:12%}
+  [data-theme=oled]{--bg:#000;--panel:#0c0c0c;--glow:14%}
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:0}
+  h1,h2,h3,p{margin:0}
+  body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent;overflow:hidden}
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;
+    background:radial-gradient(90% 42% at 50% 0%,color-mix(in srgb,var(--accent) var(--glow),transparent),transparent 70%),
+               radial-gradient(70% 30% at 100% 100%,color-mix(in srgb,var(--accent) 14%,transparent),transparent)}
+  .hidden{display:none!important}
+  #app{position:relative;display:flex;flex-direction:column;height:100dvh;padding-top:env(safe-area-inset-top)}
+  main{flex:1;overflow-y:auto;overscroll-behavior:contain;padding-bottom:16px}
+  .top{display:flex;align-items:center;gap:8px;padding:10px 12px 6px}
+  .search{flex:1;display:flex;align-items:center;gap:10px;height:48px;padding:0 16px;border-radius:999px;background:var(--surf);border:1px solid var(--line);color:var(--muted)}
+  .search input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--text);font-size:16px}
+  .search svg{width:22px;height:22px;fill:currentColor}
+  .ell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .grow{flex:1;min-width:0}
+  .muted,.sub{color:var(--muted)}
+  .sub{font-size:13px}
   .acc{color:var(--accent)}
-  .abg{background:var(--accent);color:#fff}
-  .row{display:flex;align-items:center;gap:12px;padding:8px 16px;cursor:pointer}
+  .h1{font-size:26px;font-weight:800}
+  .h2{font-size:20px;font-weight:700}
+  .hint{padding:32px;text-align:center;color:var(--muted)}
+  /* hero */
+  .hero{position:relative;overflow:hidden;margin:8px 16px 0;padding:24px;border-radius:28px;border:1px solid var(--line);
+    background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 38%,var(--bg)),color-mix(in srgb,var(--accent) 8%,var(--bg)) 75%)}
+  .hero h1{position:relative;font-size:30px;line-height:1.12;font-weight:800;max-width:72%}
+  .hero p{position:relative;margin:10px 0 18px;color:var(--muted)}
+  .hero .acc{color:color-mix(in srgb,var(--accent) 70%,#fff)}
+  .wave{position:absolute;right:0;bottom:0;height:64%;width:58%}
+  .cta{position:relative;display:inline-flex;align-items:center;gap:8px;padding:13px 22px;border-radius:999px;background:var(--accent);color:#fff;font-weight:600}
+  .cta svg{width:22px;height:22px;fill:currentColor}
+  /* sections */
+  .sec{display:flex;justify-content:space-between;align-items:baseline;padding:24px 16px 10px}
+  .more{color:var(--accent);font-size:14px;font-weight:600}
+  .hs{display:flex;gap:12px;overflow-x:auto;padding:0 16px 4px;scrollbar-width:none}
+  .hs::-webkit-scrollbar{display:none}
+  .rec{flex:none;width:122px;cursor:pointer}
+  .art{position:relative;height:122px;border-radius:20px;border:1px solid var(--line)}
+  .art i{position:absolute;right:8px;bottom:8px;width:32px;height:32px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;display:grid;place-items:center}
+  .art svg{width:18px;height:18px;fill:currentColor}
+  .plc{flex:none;width:150px;padding:8px;border-radius:20px;background:var(--surf);border:1px solid var(--line);cursor:pointer}
+  .plcov{display:grid;width:100%;aspect-ratio:1;border-radius:14px;object-fit:cover}
+  .newc{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;border-style:dashed;font-size:14px}
+  .plus{width:44px;height:44px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center}
+  .plus svg{width:24px;height:24px;fill:currentColor}
+  /* rows */
+  .row{display:flex;align-items:center;gap:12px;padding:7px 16px;cursor:pointer}
   .row:active{background:var(--surf)}
   .row.on .ttl{color:var(--accent)}
-  .cov{width:48px;height:48px;border-radius:8px;object-fit:cover;background:var(--surf);flex:none}
-  .pill{border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:13px;white-space:nowrap;flex:none}
-  .pill.active{border-color:var(--accent);color:var(--accent)}
-  .ib{width:46px;height:46px;display:grid;place-items:center;border-radius:999px;font-size:13px;font-weight:600}
+  .ttl{font-weight:600}
+  .cov{flex:none;width:52px;height:52px;border-radius:12px;object-fit:cover;background:var(--surf)}
+  .ph{display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 60%,#000),color-mix(in srgb,var(--accent) 15%,#000))}
+  .ph svg{width:45%;height:45%;fill:currentColor;opacity:.85}
+  .ib{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;font-size:14px;font-weight:700}
+  .ib.sm{width:36px;height:36px;font-size:12px}
   .ib svg{width:24px;height:24px;fill:currentColor}
+  .ib.sm svg{width:20px;height:20px}
+  .ib.on{color:var(--accent)}
+  .pbtn{width:48px;height:48px;background:var(--accent);color:#fff}
+  .pbtn.big{width:64px;height:64px}
+  .pbtn.big svg{width:32px;height:32px}
+  .pill{border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:14px;white-space:nowrap;flex:none}
+  .pill.active{border-color:var(--accent);color:var(--accent)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px}
+  .pad{padding:8px 16px 0}
+  /* mini player + nav */
+  .mini{position:relative;display:flex;align-items:center;gap:2px;margin:6px 10px 0;padding:8px 10px 8px 8px;border-radius:24px;overflow:hidden;
+    background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.35)}
+  .mini .main{display:flex;align-items:center;gap:12px;flex:1;min-width:0;text-align:left}
+  .mini .cov{width:46px;height:46px}
+  .mbar{position:absolute;left:0;right:0;bottom:0;height:2px}
+  .mbar i{display:block;height:100%;width:0;background:var(--accent)}
+  nav{display:flex;padding:6px 8px calc(6px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(12px)}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;font-size:12px;font-weight:500;color:var(--muted)}
+  .tab svg{width:26px;height:26px;fill:currentColor}
   .tab.on{color:var(--accent)}
-  input[type=range]{accent-color:var(--accent)}
-  h3{font-weight:600;margin-bottom:8px}
+  /* now playing */
+  .np{position:fixed;inset:0;z-index:55;display:flex;flex-direction:column;gap:16px;padding:calc(10px + env(safe-area-inset-top)) 24px calc(20px + env(safe-area-inset-bottom));
+    background:radial-gradient(90% 50% at 50% 0%,color-mix(in srgb,var(--accent) 30%,transparent),transparent 70%),var(--bg)}
+  .npcover{width:100%;max-width:340px;aspect-ratio:1;border-radius:28px;object-fit:cover;margin:auto;background:var(--surf)}
+  .npt{font-size:22px;font-weight:700}
+  .seekrow{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+  .seekrow input{flex:1;accent-color:var(--accent)}
+  .ctrls{display:flex;align-items:center;justify-content:space-between}
+  /* sheets */
+  .scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:60}
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:61;max-height:80dvh;overflow:auto;padding:10px 16px calc(16px + env(safe-area-inset-bottom));
+    background:var(--panel);border-radius:24px 24px 0 0;border-top:1px solid var(--line)}
+  .grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 10px}
+  .stitle{font-weight:700;padding:6px 4px 10px}
+  .sitem{display:block;width:100%;text-align:left;padding:15px 8px;border-top:1px solid var(--line);font-size:16px}
+  .sitem.danger{color:#f87171}
+  .field{width:100%;padding:13px 16px;border-radius:14px;background:var(--surf);border:1px solid var(--line);color:var(--text);font-size:16px;outline:none}
+  .btns{display:flex;gap:8px;margin-top:12px}
+  .btns .pill,.btns .cta{flex:1;justify-content:center;text-align:center;padding:13px}
 </style>
 </head>
-<body class="flex flex-col overflow-hidden" style="height:100dvh">
+<body>
+<div id="app">
+  <header class="top">
+    <button class="ib" data-act="tab" data-tab="profile" data-ic="menu" aria-label="menu"></button>
+    <form id="sf" class="search"><span data-ic="search"></span><input id="q" type="search" enterkeyhint="search" autocomplete="off"></form>
+  </header>
 
-<main class="flex-1 overflow-y-auto">
-  <section id="v-search">
-    <form id="sf" class="sticky top-0 z-10 p-3 flex gap-2" style="background:var(--bg)">
-      <input id="q" type="search" enterkeyhint="search" autocomplete="off"
-             class="flex-1 min-w-0 rounded-full px-4 py-3 outline-none"
-             style="background:var(--surf);color:var(--text);border:1px solid var(--line)">
-      <button class="abg rounded-full px-5 font-medium" data-i18n="go"></button>
-    </form>
-    <div id="res"></div>
-  </section>
+  <main>
+    <section id="v-home"></section>
+    <section id="v-explore" class="hidden"></section>
+    <section id="v-library" class="hidden"></section>
+    <section id="v-profile" class="hidden"></section>
+  </main>
 
-  <section id="v-offline" class="hidden"><div id="off"></div></section>
-
-  <section id="v-settings" class="hidden p-4 space-y-7">
-    <div>
-      <h3 data-i18n="lang"></h3>
-      <div class="flex gap-2">
-        <button class="pill" data-lang="ru">Русский</button>
-        <button class="pill" data-lang="en">English</button>
-      </div>
-    </div>
-    <div>
-      <h3 data-i18n="accent"></h3>
-      <div id="colors" class="flex gap-4 p-1"></div>
-    </div>
-    <div>
-      <h3 data-i18n="theme"></h3>
-      <div class="flex gap-2 flex-wrap">
-        <button class="pill" data-theme-btn="dark" data-i18n="dark"></button>
-        <button class="pill" data-theme-btn="light" data-i18n="light"></button>
-        <button class="pill" data-theme-btn="oled" data-i18n="oled"></button>
-      </div>
-    </div>
-    <div>
-      <h3 data-i18n="storage"></h3>
-      <p id="used" class="muted mb-3"></p>
-      <button id="clear" class="pill" style="color:#ef4444;border-color:#ef4444" data-i18n="clear"></button>
-    </div>
-  </section>
-</main>
-
-<div id="player" class="surf px-4 pt-3 shrink-0 hidden">
-  <div class="flex items-center gap-3">
-    <img id="pc" class="cov" alt="">
-    <div class="min-w-0 flex-1">
-      <div id="pt" class="truncate font-medium"></div>
-      <div id="pa" class="truncate text-sm muted"></div>
-    </div>
+  <div id="mini" class="mini hidden">
+    <button class="main" data-act="np">
+      <img id="pc" class="cov" alt="">
+      <div class="grow"><div id="pt" class="ttl ell"></div><div id="pa" class="sub ell"></div></div>
+    </button>
+    <button class="ib" data-act="prev" data-ic="prev" aria-label="previous"></button>
+    <button class="ib pbtn" data-act="playpause" data-pp aria-label="play/pause"></button>
+    <button class="ib" data-act="next" data-ic="next" aria-label="next"></button>
+    <div class="mbar"><i id="mbar"></i></div>
   </div>
-  <div class="flex items-center gap-2 mt-2 text-xs muted">
-    <span id="cur" class="w-9 text-right">0:00</span>
-    <input id="seek" type="range" min="0" max="1000" value="0" class="flex-1">
-    <span id="dur" class="w-9">0:00</span>
-  </div>
-  <div class="flex items-center justify-between pb-1">
-    <button id="rep" class="ib" aria-label="repeat"><svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/></svg></button>
-    <button id="prev" class="ib" aria-label="previous"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
-    <button id="back" class="ib">−10</button>
-    <button id="play" class="ib abg" style="width:56px;height:56px" aria-label="play/pause"><svg viewBox="0 0 24 24" style="width:28px;height:28px"><path id="pp" d="M8 5v14l11-7z"/></svg></button>
-    <button id="fwd" class="ib">+10</button>
-    <button id="next" class="ib" aria-label="next"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
+
+  <nav>
+    <button class="tab on" data-act="tab" data-tab="home"><span data-ic="home"></span><span data-i18n="home"></span></button>
+    <button class="tab" data-act="tab" data-tab="explore"><span data-ic="compass"></span><span data-i18n="explore"></span></button>
+    <button class="tab" data-act="tab" data-tab="library"><span data-ic="library"></span><span data-i18n="library"></span></button>
+    <button class="tab" data-act="tab" data-tab="profile"><span data-ic="user"></span><span data-i18n="profile"></span></button>
+  </nav>
+</div>
+
+<div id="np" class="np hidden">
+  <div><button class="ib" data-act="npclose" data-ic="down" aria-label="close"></button></div>
+  <img id="npc" class="npcover" alt="">
+  <div class="grow" style="flex:none"><div id="npt" class="npt ell"></div><div id="npa" class="muted ell"></div></div>
+  <div class="seekrow"><span id="cur">0:00</span><input id="seek" type="range" min="0" max="1000" value="0"><span id="dur">0:00</span></div>
+  <div class="ctrls">
+    <button class="ib" data-act="rep" data-rep data-ic="repeat" aria-label="repeat"></button>
+    <button class="ib" data-act="bk10">−10</button>
+    <button class="ib" data-act="prev" data-ic="prev" aria-label="previous"></button>
+    <button class="ib pbtn big" data-act="playpause" data-pp aria-label="play/pause"></button>
+    <button class="ib" data-act="next" data-ic="next" aria-label="next"></button>
+    <button class="ib" data-act="fw10">+10</button>
   </div>
 </div>
 
-<nav class="surf flex shrink-0" style="padding-bottom:env(safe-area-inset-bottom)">
-  <button class="tab on flex-1 py-3 text-sm font-medium muted" data-tab="search" data-i18n="search"></button>
-  <button class="tab flex-1 py-3 text-sm font-medium muted" data-tab="offline" data-i18n="offline"></button>
-  <button class="tab flex-1 py-3 text-sm font-medium muted" data-tab="settings" data-i18n="settings"></button>
-</nav>
-
+<div id="ov" class="hidden"></div>
 <audio id="audio" preload="metadata"></audio>
 <script src="/app.js"></script>
 </body>
