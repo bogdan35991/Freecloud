@@ -1,137 +1,115 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ru" data-theme="dark">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#100d16">
-  <title>Freecloud</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/localforage/1.10.0/localforage.min.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SoundWave</title>
+<meta name="theme-color" content="#0f0f10">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon.svg">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/localforage/1.10.0/localforage.min.js"></script>
+<style>
+  :root{--accent:#ff5500;--bg:#0f0f10;--surf:#1b1b1d;--text:#f2f2f2;--muted:#9a9a9f;--line:#2a2a2d}
+  [data-theme=light]{--bg:#f5f5f7;--surf:#fff;--text:#111;--muted:#6b6b72;--line:#e2e2e6}
+  [data-theme=oled]{--bg:#000;--surf:#0a0a0a;--line:#1a1a1a}
+  html,body{height:100%}
+  body{background:var(--bg);color:var(--text);-webkit-tap-highlight-color:transparent;
+       padding-top:env(safe-area-inset-top);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .surf{background:var(--surf);border-top:1px solid var(--line)}
+  .muted{color:var(--muted)}
+  .acc{color:var(--accent)}
+  .abg{background:var(--accent);color:#fff}
+  .row{display:flex;align-items:center;gap:12px;padding:8px 16px;cursor:pointer}
+  .row:active{background:var(--surf)}
+  .row.on .ttl{color:var(--accent)}
+  .cov{width:48px;height:48px;border-radius:8px;object-fit:cover;background:var(--surf);flex:none}
+  .pill{border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:13px;white-space:nowrap;flex:none}
+  .pill.active{border-color:var(--accent);color:var(--accent)}
+  .ib{width:46px;height:46px;display:grid;place-items:center;border-radius:999px;font-size:13px;font-weight:600}
+  .ib svg{width:24px;height:24px;fill:currentColor}
+  .tab.on{color:var(--accent)}
+  input[type=range]{accent-color:var(--accent)}
+  h3{font-weight:600;margin-bottom:8px}
+</style>
 </head>
-<body>
-  <header class="topbar">
-    <a class="brand" href="#" aria-label="Freecloud">
-      <span class="brand-mark">♫</span><span>Freecloud</span>
-    </a>
-    <div class="header-actions">
-      <span id="profileName" class="profile-name">Гость</span>
-      <button id="accountOpen" class="avatar" aria-label="Профиль">+</button>
-    </div>
-  </header>
+<body class="flex flex-col overflow-hidden" style="height:100dvh">
 
-  <main class="app-main">
-    <section id="page-search" class="page active">
-      <div class="page-heading"><div><p class="eyebrow">ОТКРЫВАЙТЕ МУЗЫКУ</p><h1>Поиск</h1></div></div>
-      <form id="searchForm" class="searchbar">
-        <span class="search-icon">⌕</span>
-        <input id="searchInput" autocomplete="off" placeholder="Трек, исполнитель или альбом">
-        <button class="primary-btn" type="submit">Найти</button>
-      </form>
-      <div class="section-heading"><h2 id="searchHeading">Найдите любимые треки</h2><span id="searchStatus" class="subtle"></span></div>
-      <div id="searchResults" class="track-list"></div>
-    </section>
-
-    <section id="page-library" class="page">
-      <div class="page-heading">
-        <div><p class="eyebrow">ВАША МУЗЫКА</p><h1>Медиатека</h1></div>
-        <button id="createFolder" class="primary-btn">＋ Новая папка</button>
-      </div>
-      <div id="folderGrid" class="folder-grid"></div>
-      <section id="folderView" class="folder-view hidden">
-        <div class="folder-toolbar">
-          <button id="backToFolders" class="icon-btn" aria-label="Назад">←</button>
-          <div class="folder-heading"><p class="eyebrow">ПЛЕЙЛИСТ</p><h2 id="folderName"></h2><span id="folderCount" class="subtle"></span></div>
-          <button id="renameFolder" class="icon-btn" title="Переименовать">✎</button>
-          <button id="deleteFolder" class="icon-btn danger" title="Удалить папку">⌫</button>
-        </div>
-        <div class="folder-actions">
-          <button id="playFolder" class="primary-btn">▶ Слушать по порядку</button>
-          <button id="shuffleFolder" class="secondary-btn">⇄ Перемешать</button>
-        </div>
-        <p class="hint">Меняйте порядок песен перетаскиванием за значок ⠿.</p>
-        <div id="folderTracks" class="track-list"></div>
-      </section>
-    </section>
-
-    <section id="page-offline" class="page">
-      <div class="page-heading"><div><p class="eyebrow">БЕЗ ИНТЕРНЕТА</p><h1>Офлайн</h1></div></div>
-      <div id="offlineTracks" class="track-list"></div>
-    </section>
-
-    <section id="page-settings" class="page">
-      <div class="page-heading"><div><p class="eyebrow">ПЕРСОНАЛИЗАЦИЯ</p><h1>Настройки</h1></div></div>
-      <div class="settings-card">
-        <h3>Тема</h3>
-        <div class="choice-row">
-          <button class="choice active" data-theme-choice="dark">Тёмная</button>
-          <button class="choice" data-theme-choice="light">Светлая</button>
-          <button class="choice" data-theme-choice="oled">OLED</button>
-        </div>
-      </div>
-      <div class="settings-card">
-        <h3>Акцентный цвет</h3>
-        <div class="swatches">
-          <button class="swatch selected" data-accent="#8b5cf6" style="--swatch:#8b5cf6" aria-label="Фиолетовый"></button>
-          <button class="swatch" data-accent="#ff5500" style="--swatch:#ff5500" aria-label="Оранжевый"></button>
-          <button class="swatch" data-accent="#10b981" style="--swatch:#10b981" aria-label="Зелёный"></button>
-          <button class="swatch" data-accent="#3b82f6" style="--swatch:#3b82f6" aria-label="Синий"></button>
-        </div>
-      </div>
-      <div class="settings-card">
-        <h3>Язык</h3>
-        <div class="choice-row"><button class="choice active" data-language="ru">Русский</button><button class="choice" data-language="en">English</button></div>
-      </div>
-      <p class="hint">Папки, порядок треков и настройки сохраняются на этом устройстве.</p>
-    </section>
-  </main>
-
-  <section id="miniPlayer" class="mini-player hidden">
-    <div class="now-playing">
-      <img id="playerArtwork" class="artwork" alt="">
-      <div class="now-meta"><strong id="playerTitle">Нет трека</strong><span id="playerArtist">Выберите песню</span></div>
-      <button id="likeCurrent" class="icon-btn like-btn" title="Добавить в избранное">♡</button>
-    </div>
-    <div class="player-controls">
-      <div class="transport">
-        <button id="repeatBtn" class="control-btn" title="Повтор">↻</button>
-        <button id="prevBtn" class="control-btn" title="Предыдущая">|◀</button>
-        <button id="playPauseBtn" class="play-btn" title="Воспроизвести">▶</button>
-        <button id="nextBtn" class="control-btn" title="Следующая">▶|</button>
-        <button id="shuffleBtn" class="control-btn" title="Перемешать">⇄</button>
-      </div>
-      <div class="timeline"><span id="elapsed">0:00</span><input id="progress" type="range" min="0" max="1000" value="0"><span id="totalTime">0:00</span></div>
-    </div>
-    <div class="volume-box"><span>♪</span><input id="volume" type="range" min="0" max="1" step="0.01" value="0.85"></div>
+<main class="flex-1 overflow-y-auto">
+  <section id="v-search">
+    <form id="sf" class="sticky top-0 z-10 p-3 flex gap-2" style="background:var(--bg)">
+      <input id="q" type="search" enterkeyhint="search" autocomplete="off"
+             class="flex-1 min-w-0 rounded-full px-4 py-3 outline-none"
+             style="background:var(--surf);color:var(--text);border:1px solid var(--line)">
+      <button class="abg rounded-full px-5 font-medium" data-i18n="go"></button>
+    </form>
+    <div id="res"></div>
   </section>
 
-  <nav class="bottom-nav">
-    <button class="nav-item active" data-page="search"><span>⌕</span><small>Поиск</small></button>
-    <button class="nav-item" data-page="library"><span>▤</span><small>Медиатека</small></button>
-    <button class="nav-item" data-page="offline"><span>⇩</span><small>Офлайн</small></button>
-    <button class="nav-item" data-page="settings"><span>⚙</span><small>Настройки</small></button>
-  </nav>
+  <section id="v-offline" class="hidden"><div id="off"></div></section>
 
-  <dialog id="folderDialog" class="dialog">
-    <form method="dialog" id="folderForm">
-      <h2 id="folderDialogTitle">Новая папка</h2>
-      <input id="folderNameInput" maxlength="40" placeholder="Например, Избранное" required>
-      <div class="dialog-actions"><button class="secondary-btn" value="cancel">Отмена</button><button id="folderSave" class="primary-btn" value="save">Сохранить</button></div>
-    </form>
-  </dialog>
-  <dialog id="accountDialog" class="dialog">
-    <form method="dialog" id="accountForm">
-      <h2>Профиль Freecloud</h2>
-      <p class="hint">Локальное имя профиля. Для настоящей регистрации и синхронизации между устройствами нужен сервер авторизации.</p>
-      <input id="profileInput" maxlength="30" placeholder="Ваше имя">
-      <div class="dialog-actions"><button class="secondary-btn" value="cancel">Отмена</button><button class="primary-btn" value="save">Сохранить</button></div>
-    </form>
-  </dialog>
+  <section id="v-settings" class="hidden p-4 space-y-7">
+    <div>
+      <h3 data-i18n="lang"></h3>
+      <div class="flex gap-2">
+        <button class="pill" data-lang="ru">Русский</button>
+        <button class="pill" data-lang="en">English</button>
+      </div>
+    </div>
+    <div>
+      <h3 data-i18n="accent"></h3>
+      <div id="colors" class="flex gap-4 p-1"></div>
+    </div>
+    <div>
+      <h3 data-i18n="theme"></h3>
+      <div class="flex gap-2 flex-wrap">
+        <button class="pill" data-theme-btn="dark" data-i18n="dark"></button>
+        <button class="pill" data-theme-btn="light" data-i18n="light"></button>
+        <button class="pill" data-theme-btn="oled" data-i18n="oled"></button>
+      </div>
+    </div>
+    <div>
+      <h3 data-i18n="storage"></h3>
+      <p id="used" class="muted mb-3"></p>
+      <button id="clear" class="pill" style="color:#ef4444;border-color:#ef4444" data-i18n="clear"></button>
+    </div>
+  </section>
+</main>
 
-  <audio id="audio" preload="metadata"></audio>
-  <div id="toast" class="toast" role="status"></div>
-  <script src="./app.js"></script>
+<div id="player" class="surf px-4 pt-3 shrink-0 hidden">
+  <div class="flex items-center gap-3">
+    <img id="pc" class="cov" alt="">
+    <div class="min-w-0 flex-1">
+      <div id="pt" class="truncate font-medium"></div>
+      <div id="pa" class="truncate text-sm muted"></div>
+    </div>
+  </div>
+  <div class="flex items-center gap-2 mt-2 text-xs muted">
+    <span id="cur" class="w-9 text-right">0:00</span>
+    <input id="seek" type="range" min="0" max="1000" value="0" class="flex-1">
+    <span id="dur" class="w-9">0:00</span>
+  </div>
+  <div class="flex items-center justify-between pb-1">
+    <button id="rep" class="ib" aria-label="repeat"><svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/></svg></button>
+    <button id="prev" class="ib" aria-label="previous"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
+    <button id="back" class="ib">−10</button>
+    <button id="play" class="ib abg" style="width:56px;height:56px" aria-label="play/pause"><svg viewBox="0 0 24 24" style="width:28px;height:28px"><path id="pp" d="M8 5v14l11-7z"/></svg></button>
+    <button id="fwd" class="ib">+10</button>
+    <button id="next" class="ib" aria-label="next"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
+  </div>
+</div>
+
+<nav class="surf flex shrink-0" style="padding-bottom:env(safe-area-inset-bottom)">
+  <button class="tab on flex-1 py-3 text-sm font-medium muted" data-tab="search" data-i18n="search"></button>
+  <button class="tab flex-1 py-3 text-sm font-medium muted" data-tab="offline" data-i18n="offline"></button>
+  <button class="tab flex-1 py-3 text-sm font-medium muted" data-tab="settings" data-i18n="settings"></button>
+</nav>
+
+<audio id="audio" preload="metadata"></audio>
+<script src="/app.js"></script>
 </body>
 </html>
