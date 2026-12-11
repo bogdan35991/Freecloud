@@ -1,5 +1,5 @@
-const V = 'Freecloud-v1';
-const SHELL = ['/', '/index.html', '/app.js', '/manifest.json', '/icon.svg'];
+const V = 'FreeCloud';
+const SHELL = ['/', '/index.html', '/app.js', '/manifest.json', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
 const CDN = [
   'https://cdn.tailwindcss.com/3.4.17',
   'https://cdnjs.cloudflare.com/ajax/libs/localforage/1.10.0/localforage.min.js',
