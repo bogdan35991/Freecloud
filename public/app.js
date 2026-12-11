@@ -43,13 +43,6 @@ const L = {
     lang: 'Язык', accent: 'Акцентный цвет', theme: 'Тема', dark: 'Тёмная', light: 'Светлая', oled: 'OLED чёрная',
     storage: 'Память', used: 'Занято', tracks: 'Треков', mb: 'МБ', clear: 'Удалить все скачанные треки', again: 'Нажмите ещё раз',
     dlErr: 'Не удалось скачать трек', playErr: 'Не удалось воспроизвести трек',
-    authTitle: 'Войти в SoundWave', authSub: 'Введите почту, мы пришлём код. Плейлисты будут на всех ваших устройствах.',
-    email: 'Электронная почта', getCode: 'Получить код', codeSent: 'Код отправлен на', signIn: 'Войти',
-    skip: 'Продолжить без входа', changeEmail: 'Другая почта', resend: 'Отправить ещё раз', resent: 'Код отправлен снова',
-    login: 'Войти по почте', logout: 'Выйти', logoutAsk: 'Выйти из аккаунта?', signedIn: 'Вы вошли', account: 'Аккаунт',
-    devMode: 'SMTP не настроен: код смотрите в консоли сервера',
-    eEmail: 'Проверьте адрес почты', eWait: 'Подождите минуту перед повторной отправкой', eMany: 'Слишком много попыток. Попробуйте позже',
-    eMail: 'Не удалось отправить письмо. Проверьте настройки почты на сервере', eCode: 'Неверный код', eExp: 'Код истёк. Запросите новый', eNet: 'Нет связи с сервером',
   },
   en: {
     home: 'Home', explore: 'Explore', library: 'Library', profile: 'Profile', ph: 'Search music…',
@@ -66,13 +59,6 @@ const L = {
     lang: 'Language', accent: 'Accent color', theme: 'Theme', dark: 'Dark', light: 'Light', oled: 'OLED black',
     storage: 'Storage', used: 'Used', tracks: 'Tracks', mb: 'MB', clear: 'Delete all downloaded tracks', again: 'Tap again to confirm',
     dlErr: 'Could not download the track', playErr: 'Could not play the track',
-    authTitle: 'Sign in to SoundWave', authSub: 'Enter your email and we will send a code. Your playlists will follow you across devices.',
-    email: 'Email', getCode: 'Get code', codeSent: 'Code sent to', signIn: 'Sign in',
-    skip: 'Continue without signing in', changeEmail: 'Change email', resend: 'Resend code', resent: 'Code sent again',
-    login: 'Sign in with email', logout: 'Sign out', logoutAsk: 'Sign out?', signedIn: 'Signed in', account: 'Account',
-    devMode: 'SMTP is not set up: check the server console for the code',
-    eEmail: 'Check the email address', eWait: 'Wait a minute before requesting again', eMany: 'Too many attempts. Try later',
-    eMail: 'Could not send the email. Check the server mail settings', eCode: 'Wrong code', eExp: 'Code expired. Request a new one', eNet: 'Cannot reach the server',
   },
 };
 const COLORS = ['#ff5500', '#8b5cf6', '#10b981', '#3b82f6', '#ec4899'];
@@ -146,11 +132,7 @@ const coverOf = (tr) => covers.get(tr.id) || tr.cover || '';
 const dlList = () => [...saved.values()].sort((a, b) => b.added - a.added);
 
 let PL = []; // плейлисты в порядке создания: PL[0] — самый первый
-let pushT;
-const savePL = () => {
-  plDB.setItem('playlists', PL).catch(() => {});
-  if (token) { localStorage.setItem('dirty', '1'); clearTimeout(pushT); pushT = setTimeout(() => pushPL().catch(() => {}), 800); }
-};
+const savePL = () => plDB.setItem('playlists', PL).catch(() => {});
 const findPL = (id) => PL.find((p) => p.id === id);
 
 let recents = [];
@@ -403,4 +385,29 @@ function trow(tr, key, i, pl) {
 const WAVE = (() => {
   const h = [16, 26, 20, 34, 48, 30, 62, 44, 78, 52, 90, 60, 72, 46, 58, 34, 44, 26, 34, 20];
   return `<svg class="wave" viewBox="0 0 200 100" preserveAspectRatio="xMaxYMax meet">${h
-    .map((v, i) => `<rect x="${i * 10}" y="${100 - v}" width="5" height="${v}" rx="2.5" fill="var(--accent)" opacity
+    .map((v, i) => `<rect x="${i * 10}" y="${100 - v}" width="5" height="${v}" rx="2.5" fill="var(--accent)" opacity="${(0.3 + v / 130).toFixed(2)}"/>`)
+    .join('')}</svg>`;
+})();
+const REC = [
+  { k: 'recPop', q: 'top hits', g: 'linear-gradient(150deg,var(--accent),#1b0a3d)' },
+  { k: 'recHits', q: 'new hits', g: 'linear-gradient(150deg,#f97316,var(--accent) 60%,#0f0522)' },
+  { k: 'recMood', q: 'chill vibes', g: 'linear-gradient(150deg,#ec4899,#4c1d95 70%)' },
+];
+const GENRES = [['Pop', 'pop hits'], ['Hip-Hop', 'hip hop'], ['Electronic', 'electronic'], ['Lo-fi', 'lofi'], ['Rock', 'rock'], ['Chill', 'chill']];
+
+let showAll = false;
+const lib = { sub: 'playlists', open: null };
+const SS = { st: 'idle', list: [] };
+
+const plThumb = (p, cls) => (p.tracks[0] ? cover(p.tracks[0], cls) : `<div class="${cls} ph">${ic('music')}</div>`);
+
+function renderHome() {
+  const rc = showAll ? recents : recents.slice(0, 5);
+  $('#v-home').innerHTML =
+    `<div class="hero">${WAVE}<h1>${t('heroA')} <span class="acc">${t('heroB')}</span></h1><p>${t('heroSub')}</p>` +
+    `<button class="cta" data-act="hero">${ic('play')} ${t('heroBtn')}</button></div>` +
+    `<div class="sec"><h2 class="h2">${t('recs')}</h2><button class="more" data-act="tab" data-tab="explore">${t('seeAll')} →</button></div>` +
+    `<div class="hs">${REC.map((r) => `<div class="rec" data-act="quick" data-q="${r.q}"><div class="art" style="background:${r.g}"><i>${ic('play')}</i></div><div class="ttl ell" style="margin-top:8px">${t(r.k)}</div><div class="sub ell">${t('recSub')}</div></div>`).join('')}</div>` +
+    `<div class="sec"><h2 class="h2">${t('playlists')}</h2><button class="more" data-act="tab" data-tab="library">${t('seeAll')} →</button></div>` +
+    `<div class="hs"><div class="plc newc" data-act="newpl"><span class="plus">${ic('plus')}</span>${t('newPl')}</div>${PL.map(plCard).join('')}</div>` +
+    `<div class="sec"><h2 class="h2">${t('recent')}<
