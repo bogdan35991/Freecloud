@@ -17,7 +17,7 @@ async function getClientId(force = false) {
   const html = (await axios.get('https://soundcloud.com', { headers: { 'User-Agent': UA } })).data;
   const scripts = [...html.matchAll(/<script[^>]+src="(https:\/\/[^"]+\.js)"/g)]
     .map((m) => m[1])
-    .reverse(); // client_id обычно в последних бандлах
+    .reverse();
   for (const src of scripts) {
     try {
       const js = (await axios.get(src, { headers: { 'User-Agent': UA } })).data;
@@ -50,7 +50,7 @@ async function sc(url, params = {}, retry = true) {
   }
 }
 
-/* ---------- API ---------- */
+/* ---------- поиск ---------- */
 app.get('/api/search', async (req, res) => {
   const q = String(req.query.q || '').trim();
   if (!q) return res.json([]);
@@ -74,32 +74,91 @@ app.get('/api/search', async (req, res) => {
   }
 });
 
-const srcCache = new Map(); // track url -> { src, exp }
+/* ---------- стрим: progressive (прокси) или HLS (склеиваем в MP3 на сервере) ---------- */
+const cache = new Map(); // track url -> { kind:'direct'|'buf', src|buf, type, exp }
+
+async function hlsBuffer(m3u8) {
+  const pl = (await axios.get(m3u8, { headers: { 'User-Agent': UA }, responseType: 'text' })).data;
+  const segs = String(pl)
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#'))
+    .map((l) => new URL(l, m3u8).href);
+  if (!segs.length) throw new Error('пустой HLS-плейлист');
+  const parts = [];
+  for (let i = 0; i < segs.length; i += 6) {
+    const batch = await Promise.all(
+      segs.slice(i, i + 6).map((s) =>
+        axios.get(s, { responseType: 'arraybuffer', headers: { 'User-Agent': UA } }).then((r) => Buffer.from(r.data))
+      )
+    );
+    parts.push(...batch);
+  }
+  return Buffer.concat(parts);
+}
 
 async function resolveStream(url) {
-  const c = srcCache.get(url);
-  if (c && c.exp > Date.now()) return c.src;
+  const c = cache.get(url);
+  if (c && c.exp > Date.now()) return c;
   const track = await sc(`${API}/resolve`, { url });
-  const tc = track.media?.transcodings?.find((x) => x.format?.protocol === 'progressive');
-  if (!tc) throw new Error('нет progressive-потока (только HLS)');
-  const r = await sc(tc.url, { track_authorization: track.track_authorization });
-  srcCache.set(url, { src: r.url, exp: Date.now() + 10 * 60e3 });
-  return r.url;
+  const tcs = track.media?.transcodings || [];
+  const pick =
+    tcs.find((x) => x.format?.protocol === 'progressive') ||
+    tcs.find((x) => x.format?.protocol === 'hls' && /audio\/mpeg/.test(x.format.mime_type)) ||
+    tcs.find((x) => x.format?.protocol === 'hls');
+  if (!pick) throw new Error('у трека нет доступных аудиопотоков (policy: ' + track.policy + ')');
+  const r = await sc(pick.url, { track_authorization: track.track_authorization });
+  let entry;
+  if (pick.format.protocol === 'progressive') {
+    entry = { kind: 'direct', src: r.url };
+  } else {
+    entry = {
+      kind: 'buf',
+      buf: await hlsBuffer(r.url),
+      type: (pick.format.mime_type || 'audio/mpeg').split(';')[0],
+    };
+  }
+  entry.exp = Date.now() + 10 * 60e3;
+  cache.set(url, entry);
+  while (cache.size > 8) cache.delete(cache.keys().next().value);
+  return entry;
+}
+
+function sendBuf(req, res, buf, type) {
+  res.setHeader('Content-Type', type);
+  res.setHeader('Accept-Ranges', 'bytes');
+  const m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+  if (!m) {
+    res.setHeader('Content-Length', buf.length);
+    return res.end(buf);
+  }
+  const start = m[1] === '' ? Math.max(0, buf.length - +m[2]) : +m[1];
+  const end = m[1] === '' || m[2] === '' ? buf.length - 1 : Math.min(+m[2], buf.length - 1);
+  if (start > end || start >= buf.length) {
+    res.status(416).setHeader('Content-Range', `bytes */${buf.length}`);
+    return res.end();
+  }
+  res.status(206);
+  res.setHeader('Content-Range', `bytes ${start}-${end}/${buf.length}`);
+  res.setHeader('Content-Length', end - start + 1);
+  res.end(buf.subarray(start, end + 1));
 }
 
 app.get('/api/stream', async (req, res) => {
   const url = String(req.query.url || '');
   if (!/^https:\/\/(www\.|m\.|on\.)?soundcloud\.com\//.test(url)) return res.status(400).end();
   try {
-    const src = await resolveStream(url);
+    const entry = await resolveStream(url);
+    if (entry.kind === 'buf') return sendBuf(req, res, entry.buf, entry.type);
+
     const headers = { 'User-Agent': UA };
     if (req.headers.range) headers.Range = req.headers.range; // перемотка
-    const r = await axios.get(src, {
+    const r = await axios.get(entry.src, {
       responseType: 'stream',
       headers,
       validateStatus: (s) => s < 400,
     });
-    res.status(r.status); // 200 или 206
+    res.status(r.status);
     for (const h of ['content-type', 'content-length', 'content-range']) {
       if (r.headers[h]) res.setHeader(h, r.headers[h]);
     }
@@ -107,13 +166,12 @@ app.get('/api/stream', async (req, res) => {
     r.data.pipe(res);
     res.on('close', () => r.data.destroy());
   } catch (e) {
-    console.error('stream:', e.message);
-    srcCache.delete(url);
-    if (!res.headersSent) res.status(502).json({ error: 'stream failed' });
+    console.error('stream:', url, '->', e.message);
+    cache.delete(url);
+    if (!res.headersSent) res.status(502).json({ error: 'stream failed', message: e.message });
   }
 });
 
-// Прокси обложек (для сохранения в IndexedDB без проблем с CORS)
 app.get('/api/cover', async (req, res) => {
   try {
     const u = new URL(String(req.query.u));
@@ -130,4 +188,3 @@ app.get('/api/cover', async (req, res) => {
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.listen(PORT, '0.0.0.0', () => console.log(`SoundWave: http://localhost:${PORT}`));
-        
